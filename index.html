@@ -175,14 +175,12 @@ $('playBtn').onclick = () => {
   const ready = html => { $('status').innerHTML = html; show('recBtn', true); };
   player.onended = () => ready('✅ ฟังจบแล้ว ตอบได้เลย');
   player.onerror = () => ready('<span style="color:#d9534f">⚠️ เล่นเสียงไม่ได้ อ่านโจทย์ด้านบนแล้วตอบได้เลย</span>');
-  audioMode('playback');
   player.src = supabase.storage.from(Q_BUCKET).getPublicUrl(q.audio_path).data.publicUrl;
   player.play().catch(() => {});
 };
 
 // ===== ส่วนอัดเสียง (แก้สำหรับ iOS) =====
-// iOS: หลังใช้ไมค์ ระบบเสียงมักค้างโหมด "อัด" ทำให้เสียงเล่นเบามากหรือเงียบ จึงสลับโหมดให้ถูกต้อง (Safari 16.4+)
-const audioMode = m => { try { if (navigator.audioSession) navigator.audioSession.type = m; } catch (e) {} };
+
 // ให้ audio/mp4 มาก่อน เพราะ Safari/iPhone อัด mp4 ได้เสถียรกว่า webm
 const pickMime = () => ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm']
   .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
@@ -244,7 +242,6 @@ $('recBtn').onclick = async () => {
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch (e) { console.error(e); return alert(micErrorMsg(e)); }
-  audioMode('play-and-record');
   player.pause(); $('myAudio').pause(); show('myAudio', false);
   const mime = pickMime(), chunks = [], k = qi, q = qs[qi];
   let r;
@@ -271,7 +268,6 @@ $('recBtn').onclick = async () => {
   };
   r.onstop = () => {
     stream.getTracks().forEach(t => t.stop());
-    audioMode('playback');
     // ใช้ชนิดไฟล์จริงจากข้อมูลที่อัดได้ ไม่เดาเป็น webm
     const type = (chunks[0] && chunks[0].type) || r.mimeType || mime || 'audio/mp4';
     const blob = new Blob(chunks, { type });
@@ -286,7 +282,7 @@ $('recBtn').onclick = async () => {
     if (recs[k] && recs[k].objUrl) URL.revokeObjectURL(recs[k].objUrl);
     recs[k] = { qid: q.id, position: q.position, qText: q.question_text, type,
                 ext: type.includes('wav') ? 'wav' : type.includes('mp4') ? 'm4a' : 'webm', blob, objUrl: URL.createObjectURL(blob) };
-    $('myAudio').src = recs[k].objUrl; $('myAudio').preload = 'auto'; $('myAudio').load(); show('myAudio', true);
+    $('myAudio').src = recs[k].objUrl; show('myAudio', true);
     const secs = type.includes('wav') ? ((blob.size - 44) / 32000).toFixed(1) + ' วินาที, ' : '';
     $('status').innerHTML = '<p style="color:green">✅ บันทึกคำตอบสำเร็จ ฟังเสียงตัวเองได้ด้านล่าง หรือกดอัดใหม่</p><p style="color:#888;font-size:13px">ข้อมูลไฟล์: ' + secs + Math.round(blob.size / 1024) + ' KB, ' + type + '</p>';
     $('recBtn').textContent = '🎤 อัดใหม่'; $('recBtn').classList.remove('btn-stop');
@@ -309,7 +305,7 @@ $('nextBtn').onclick = () => {
     const box = document.createElement('div'); box.style.margin = '14px 0';
     const t = document.createElement('div'); t.style.fontSize = '14px';
     t.textContent = 'ข้อ ' + (i + 1) + ': ' + r.qText;
-    const a = document.createElement('audio'); a.controls = true; a.setAttribute('playsinline', ''); a.preload = 'auto'; a.src = r.objUrl; a.style.width = '100%';
+    const a = document.createElement('audio'); a.controls = true; a.setAttribute('playsinline', ''); a.src = r.objUrl; a.style.width = '100%';
     box.append(t, a); list.append(box);
   });
 };
